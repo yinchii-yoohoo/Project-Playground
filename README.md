@@ -1,4 +1,6 @@
-# Spend
+# JAI
+
+**Money, made visible.**
 
 A mobile-first expense and recurring-payment tracker designed for fast, low-friction daily use.
 

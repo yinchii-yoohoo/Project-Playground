@@ -166,28 +166,41 @@ button {
 .brand {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 9px;
   border: 0;
   background: none;
   color: inherit;
   padding: 0;
 }
 
-.brand span {
-  display: grid;
-  place-items: center;
+.brand > img {
   width: 35px;
   height: 35px;
-  border: 2px solid currentColor;
   border-radius: 11px;
-  font-size: 23px;
-  font-weight: 700;
-  line-height: 1;
+  flex: 0 0 auto;
+}
+
+.brand-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
 }
 
 .brand strong {
-  font-size: 28px;
-  letter-spacing: -0.035em;
+  font-size: 25px;
+  letter-spacing: -0.025em;
+  line-height: 1;
+}
+
+.brand small {
+  margin-top: 4px;
+  color: var(--muted-text);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  line-height: 1;
+  white-space: nowrap;
 }
 
 .top-actions {
@@ -1312,7 +1325,7 @@ button {
   }
 
   .brand strong {
-    font-size: 25px;
+    font-size: 23px;
   }
 
   .add-screen,
@@ -1421,14 +1434,18 @@ button {
     padding-top: 10px;
   }
 
-  .brand span {
+  .brand > img {
     width: 31px;
     height: 31px;
-    font-size: 20px;
   }
 
   .brand strong {
-    font-size: 23px;
+    font-size: 21px;
+  }
+
+  .brand small {
+    margin-top: 3px;
+    font-size: 9px;
   }
 
   .date-pill {

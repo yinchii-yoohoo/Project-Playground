@@ -2,12 +2,20 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Spend — Expense & Subscription Tracker",
+  title: "JAI — Money, made visible.",
   description:
-    "A fast, focused way to track daily spending and recurring subscriptions.",
+    "A fast, focused way to make daily spending and recurring payments visible.",
+  applicationName: "JAI",
+  manifest: "/manifest.webmanifest",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "JAI",
+  },
   icons: {
     icon: "/favicon.svg",
     shortcut: "/favicon.svg",
+    apple: "/apple-touch-icon.png",
   },
 };
 

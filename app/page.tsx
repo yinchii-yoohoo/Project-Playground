@@ -239,19 +239,34 @@ const categoryColors = [
 ];
 
 const defaultCategories: Category[] = [
-  { id: "breakfast", name: "Breakfast", icon: "food", color: "#E76F51" },
-  { id: "lunch", name: "Lunch", icon: "food", color: "#F4A261" },
-  { id: "dinner", name: "Dinner", icon: "food", color: "#6C5CE7" },
-  { id: "coffee", name: "Coffee", icon: "coffee", color: "#8B5E3C" },
-  { id: "transport", name: "Transportation", icon: "transport", color: "#2785D8" },
-  { id: "shopping", name: "Shopping", icon: "shopping", color: "#D94D73" },
-  { id: "bills", name: "Bills", icon: "bills", color: "#64748B" },
-  { id: "health", name: "Health", icon: "health", color: "#2A9D8F" },
-  { id: "home", name: "Home", icon: "home", color: "#52606D" },
-  { id: "fuel", name: "Fuel", icon: "fuel", color: "#E9A23B" },
-  { id: "fun", name: "Entertainment", icon: "fun", color: "#8B5CF6" },
-  { id: "travel", name: "Travel", icon: "travel", color: "#0EA5A8" },
+  { id: "breakfast", name: "Breakfast", icon: "food", color: "#111214" },
+  { id: "lunch", name: "Lunch", icon: "food", color: "#111214" },
+  { id: "dinner", name: "Dinner", icon: "food", color: "#111214" },
+  { id: "coffee", name: "Coffee", icon: "coffee", color: "#111214" },
+  { id: "transport", name: "Transportation", icon: "transport", color: "#111214" },
+  { id: "shopping", name: "Shopping", icon: "shopping", color: "#111214" },
+  { id: "bills", name: "Bills", icon: "bills", color: "#111214" },
+  { id: "health", name: "Health", icon: "health", color: "#111214" },
+  { id: "home", name: "Home", icon: "home", color: "#111214" },
+  { id: "fuel", name: "Fuel", icon: "fuel", color: "#111214" },
+  { id: "fun", name: "Entertainment", icon: "fun", color: "#111214" },
+  { id: "travel", name: "Travel", icon: "travel", color: "#111214" },
 ];
+
+const legacyDefaultCategoryColors: Record<string, string> = {
+  breakfast: "#E76F51",
+  lunch: "#F4A261",
+  dinner: "#6C5CE7",
+  coffee: "#8B5E3C",
+  transport: "#2785D8",
+  shopping: "#D94D73",
+  bills: "#64748B",
+  health: "#2A9D8F",
+  home: "#52606D",
+  fuel: "#E9A23B",
+  fun: "#8B5CF6",
+  travel: "#0EA5A8",
+};
 
 const cycleLabels: Record<Cycle, string> = {
   weekly: "Weekly",
@@ -692,10 +707,17 @@ export default function SpendApp() {
           Omit<Category, "color"> & { color?: string }
         >;
         setCategories(
-          parsed.map((category, index) => ({
-            ...category,
-            color: category.color ?? categoryColors[index % categoryColors.length],
-          })),
+          parsed.map((category, index) => {
+            const savedColor = category.color;
+            const wasLegacyDefault =
+              savedColor && legacyDefaultCategoryColors[category.id] === savedColor;
+            return {
+              ...category,
+              color: wasLegacyDefault
+                ? "#111214"
+                : savedColor ?? categoryColors[index % categoryColors.length],
+            };
+          }),
         );
       }
       if (storedExpenses) setExpenses(JSON.parse(storedExpenses));
@@ -828,7 +850,7 @@ export default function SpendApp() {
           name: "add_expense",
           title: "Add expense",
           description:
-            "Add an expense to Spend using an existing category ID.",
+            "Add an expense to JAI using an existing category ID.",
           inputSchema: {
             type: "object",
             properties: {
@@ -1016,10 +1038,13 @@ export default function SpendApp() {
             className="brand"
             type="button"
             onClick={() => setTab("add")}
-            aria-label="Spend home"
+            aria-label="JAI home"
           >
-            <span>฿</span>
-            <strong>Spend</strong>
+            <img src="/jai-icon.svg" alt="" aria-hidden="true" />
+            <span className="brand-copy">
+              <strong>JAI</strong>
+              <small>Money, made visible.</small>
+            </span>
           </button>
           <div className="top-actions">
             <button
