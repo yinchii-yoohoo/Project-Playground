@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import { OfflineSupport } from "./offline";
 
 export const metadata: Metadata = {
   title: "JAI — Money, made visible.",
@@ -34,7 +35,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className="antialiased">{children}</body>
+      <body className="antialiased">{children}<OfflineSupport /></body>
     </html>
   );
 }

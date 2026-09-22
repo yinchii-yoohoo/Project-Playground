@@ -196,7 +196,7 @@ button {
 .brand small {
   margin-top: 4px;
   color: var(--muted-text);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.01em;
   line-height: 1;
@@ -1216,7 +1216,8 @@ button {
   width: 100%;
   max-width: 100%;
   padding: 16px 20px max(22px, env(safe-area-inset-bottom));
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 16px;
   overflow-y: auto;
   overflow-x: hidden;
@@ -1224,6 +1225,8 @@ button {
   overscroll-behavior-y: contain;
   touch-action: pan-y;
 }
+
+.subscription-dialog-scroll > * { flex-shrink: 0; }
 
 .brand-glyph {
   display: block;
@@ -1445,7 +1448,7 @@ button {
 
   .brand small {
     margin-top: 3px;
-    font-size: 9px;
+    font-size: 12px;
   }
 
   .date-pill {
@@ -1482,7 +1485,7 @@ button {
   }
 
   .keypad button {
-    height: 36px;
+    height: 44px;
     font-size: 25px;
   }
 
@@ -1493,6 +1496,39 @@ button {
   .bottom-nav {
     min-height: calc(62px + env(safe-area-inset-bottom));
   }
+}
+
+.app-content { min-width:0; border:0; padding:0; margin:0; }
+.app-content:disabled { opacity:.55; pointer-events:none; }
+.storage-warning { padding:12px 18px; background:#fff1d6; color:#613a00; font-size:14px; }
+.storage-warning button { text-decoration:underline; }
+.return-today { display:block; margin:4px auto 10px; color:var(--muted-text); font-size:14px; text-decoration:underline; min-height:32px; }
+.date-pill.backdated { border-color:#d27c17; background:#fff3df; color:#754400; }
+.month-summary { display:grid; grid-template-columns:1fr 1fr; border:1px solid var(--line); border-radius:20px; padding:16px; gap:14px; }
+.month-summary > div { min-width:0; display:flex; flex-direction:column; gap:5px; }
+.month-summary span { color:var(--muted-text); font-size:13px; }
+.month-summary strong { font-size:clamp(20px,5vw,30px); overflow-wrap:anywhere; }
+.scheduled-total { color:#2785d8; }
+.summary-note { margin:12px 0; color:var(--muted-foreground); font-size:13px; line-height:1.5; }
+.settings-actions,.expense-editor { display:flex; flex-direction:column; gap:14px; }
+.service-choice { width:100%; display:flex; align-items:center; gap:12px; padding:12px; border:1px solid var(--border); border-radius:14px; min-height:52px; }
+.service-choice span:last-child { margin-left:auto; color:var(--muted-foreground); font-size:14px; }
+.service-search { width:100%; padding:12px; border:1px solid var(--border); border-radius:12px; margin:10px 0; font-size:16px; }
+.brand-picker { max-height:240px; overflow-y:auto; overflow-x:hidden; }
+.stopped-list { margin:18px 0; font-size:14px; }
+.stopped-list summary { padding:10px 0; cursor:pointer; }
+.stopped-list button { display:block; padding:12px; width:100%; text-align:left; border-bottom:1px solid var(--border); }
+.paid-action { padding:8px; min-height:44px; color:#2785d8; font-size:13px; border:1px solid var(--line); border-radius:12px; }
+.day-row { flex-wrap:wrap; }
+.day-row > button { min-width:44px; min-height:44px; }
+.add-expense-button { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; padding:0 14px; }
+.app-shell.dark .category-card.selected { border-color:#93969a !important; }
+.keypad button { min-height:44px; touch-action:manipulation; user-select:none; }
+.subscription-dialog-actions { position:sticky; bottom:0; background:var(--background); padding-top:12px; padding-bottom:6px; }
+@media(max-height:760px) {
+  .brand small { display:none; }
+  .add-screen { padding-top:0; }
+  .amount-display { min-height:50px; }
 }
 
 @media (min-width: 681px) {

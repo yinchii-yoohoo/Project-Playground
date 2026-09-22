@@ -17,6 +17,20 @@ Live app: [spend-simple.cinelli-yee.chatgpt.site](https://spend-simple.cinelli-y
 - Swipe left or right to change calendar months
 - Responsive mobile layout with light and dark themes
 - Local-first persistence using `localStorage`
+- Edit expenses and undo additions, edits, deletions, or paid confirmations
+- Hide categories without losing historical receipts
+- JSON backup, validation and confirmation before restoring
+- Calendar separates actual spending from scheduled recurring payments
+- Mark a due payment paid once; stop tracking while keeping recorded receipts
+- Production service worker caches the app shell and same-origin assets for offline reuse
+
+## Data and offline safety
+
+Data stays in this browser, not a cloud account. Export a backup in Settings before changing devices or domains. Clearing site data removes local records. Legacy `spend.*` data migrates to one `jai.data.v2` snapshot without deleting the legacy keys. Restore validates all records before replacement and keeps the previous snapshot in `jai.before-restore` when available.
+
+Scheduled bills are forecasts, not confirmed spending. Mark paid creates a receipt dated today and prevents a second linked receipt for the same due date. It cannot identify an equivalent manually entered expense. Editing a recurring schedule does not rewrite existing receipts.
+
+Offline caching runs only in production and needs a successful online visit first. It caches no third-party requests or APIs. Real-device iOS/PWA offline and update behavior still require deployment QA. Cloudflare deployment is paused; source changes are not automatically a live release.
 
 ## Tech stack
 
@@ -42,6 +56,8 @@ Create a production build with:
 ```bash
 pnpm build
 ```
+
+Run regression tests with `pnpm test` and type-check with `pnpm exec tsc --noEmit`.
 
 ## Current data model
 
