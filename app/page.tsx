@@ -342,6 +342,10 @@ function validateData(raw: unknown): AppData {
   });
   if (!categories.length || !categories.some(c => !c.archived)) fail();
   unique(categories);
+  // Existing device data predates these six presets; add only missing IDs.
+  for (const preset of defaultCategories.slice(-6)) {
+    if (!categories.some(c => c.id === preset.id)) categories.push({...preset});
+  }
   const subscriptions = list(root.subscriptions).map(value => {
     const s = record(value);
     if (typeof s.amount !== "number" || !validMoney(s.amount) || !validDate(s.nextBillingDate) || !["weekly","monthly","quarterly","yearly","custom"].includes(String(s.cycle))) fail();
@@ -1047,6 +1051,10 @@ export default function SpendApp() {
   });
   const dashboardExpenses = expenses.filter(e=>e.date.startsWith(monthKey) && (dashboardMode === "all" || (dashboardMode === "recurring" ? Boolean(e.subscriptionId) : !e.subscriptionId)));
   const dashboardTotal = sumMoney(dashboardExpenses.map(e=>e.amount));
+  const previousMonthKey=dateKey(new Date(calendarMonth.getFullYear(),calendarMonth.getMonth()-1,1)).slice(0,7);
+  const comparisonDay=monthKey===today.slice(0,7) ? parseDate(today).getDate() : 31;
+  const previousTotal=sumMoney(expenses.filter(e=>e.date.startsWith(previousMonthKey) && parseDate(e.date).getDate()<=comparisonDay && (dashboardMode === "all" || (dashboardMode === "recurring" ? Boolean(e.subscriptionId) : !e.subscriptionId))).map(e=>e.amount));
+  const comparison=previousTotal>0 ? Math.round((dashboardTotal-previousTotal)/previousTotal*100) : null;
   const categoryTotals = Array.from(dashboardExpenses.reduce((map,e)=>{
     const id=e.subscriptionId ? `recurring:${e.subscriptionId}` : e.categoryId;
     map.set(id,(map.get(id)??0)+e.amount); return map;
@@ -1540,6 +1548,7 @@ export default function SpendApp() {
               {profile.spendingBudget === 0 && <button className="budget-setup" onClick={()=>setSettingsOpen(true)}>Set a spending budget <ArrowRight size={18}/></button>}
               <div className="dashboard-segment" role="group" aria-label="Expense type">{(["spending","recurring","all"] as const).map(mode=><button key={mode} className={dashboardMode===mode?"active":""} onClick={()=>setDashboardMode(mode)}>{mode === "all" ? "All" : mode === "spending" ? "Spending" : "Recurring"}</button>)}</div>
               <div className="insight-card"><span className="insight-eyebrow">Actual spent</span><strong className="insight-total">฿{formatMoney(dashboardTotal)}</strong>
+                {comparison!==null && monthKey<=today.slice(0,7) && <span className="month-comparison">{comparison===0?"Same as":`${comparison>0?"+":""}${comparison}% vs`} previous month{monthKey===today.slice(0,7)?" to date":""}</span>}
                 <div className="donut-and-list"><div className="donut" role="img" aria-label={categoryTotals.map(c=>`${c.name}: ${formatMoney(c.total)} baht`).join(", ") || "No expenses"} style={{background:donut}}><div>{dashboardExpenses.length}<small>entries</small></div></div>
                   <div className="category-breakdown">{categoryTotals.length ? categoryTotals.slice(0,5).map((item,i)=><div key={item.id}><i style={{background:chartColors[i]}}/><span>{item.name}</span><b>{Math.round(item.total/dashboardTotal*100)}%</b></div>) : <p>No entries this month</p>}</div>
                 </div>

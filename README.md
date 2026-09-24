@@ -74,4 +74,4 @@ Reminders display when JAI is opened or remains open, with system notifications 
 ## Version history
 
 - `v0.1-before-native-ui` branch: original snapshot, before this release.
-- `v0.2.0` commit on `main`: current release. To revert code, check out the snapshot branch or use GitHub's **Revert** action on the v0.2.0 commit. Back up in-app data separately before changing domains, reinstalling, or clearing browser storage.
+- `v0.2.0` on `main`: current release. To revert code, check out the snapshot branch or revert the release commits. Back up in-app data separately before changing domains, reinstalling, or clearing browser storage.
