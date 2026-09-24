@@ -1,6 +1,6 @@
 /* Device-local offline shell only. Never cache APIs, authentication or third-party responses. */
-const CACHE = "jai-shell-v1";
-const core = ["/", "/manifest.webmanifest", "/jai-icon.svg", "/pwa-192.png", "/pwa-512.png", "/apple-touch-icon.png"];
+const CACHE = "jai-shell-v2";
+const core = ["/", "/manifest.webmanifest", "/jai-icon.svg", "/favicon.svg", "/pwa-192.png", "/pwa-512.png", "/apple-touch-icon.png", ...["apple.svg","appletv.svg","claude.svg","disneyplus.png","hbomax.svg","iqiyi.svg","monomax.png","netflix.svg","openai.svg","spotify.svg","viu.svg","wetv.svg","youtube.svg"].map(name=>`/brands/${name}`)];
 function isAsset(url) {
   return url.origin === self.location.origin && (/^\/assets\/.+\.(js|css|woff2?)$/.test(url.pathname) || /^\/(brands\/[^/]+|jai-icon|favicon|pwa-[^/]+|apple-touch-icon)\.(svg|png)$/.test(url.pathname) || url.pathname === "/manifest.webmanifest");
 }
@@ -16,9 +16,12 @@ async function remember(request, response) {
 self.addEventListener("install", event => {
   event.waitUntil(Promise.all(core.map(async path => {
     try { await remember(path, await fetch(path, {cache:"reload"})); } catch { /* Retry on next visit. */ }
-  })));
+  })).then(()=>self.skipWaiting()));
 });
-self.addEventListener("activate", event => event.waitUntil(self.clients.claim()));
+self.addEventListener("activate", event => event.waitUntil((async()=>{
+  for (const name of await caches.keys()) if (name.startsWith("jai-shell-") && name!==CACHE) await caches.delete(name);
+  await self.clients.claim();
+})()));
 self.addEventListener("message", event => {
   if (event.data?.type !== "WARM_CACHE" || !Array.isArray(event.data.urls)) return;
   event.waitUntil(Promise.all(event.data.urls.filter(value => {

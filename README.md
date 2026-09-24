@@ -23,6 +23,10 @@ Live app: [spend-simple.cinelli-yee.chatgpt.site](https://spend-simple.cinelli-y
 - Calendar separates actual spending from scheduled recurring payments
 - Mark a due payment paid once; stop tracking while keeping recorded receipts
 - Production service worker caches the app shell and same-origin assets for offline reuse
+- Fixed Add and Calendar screens with a four-tab dock; Calendar opens day details in a sheet
+- Dashboard for category mix, six-month trends, and spending-only budget allowance
+- Custom recurring cycles, reminders while the app is open, and safe pause/resume
+- Local profile name and personalized greetings; refreshed black-and-tan PWA icon
 
 ## Data and offline safety
 
@@ -62,3 +66,12 @@ Run regression tests with `pnpm test` and type-check with `pnpm exec tsc --noEmi
 ## Current data model
 
 This prototype stores categories, expenses, and recurring payments in the browser. Authentication and a shared cloud database are not implemented yet.
+
+Budget is for discretionary Spending only. The monthly cycle can start on days 1–31; short months clamp to their final day. Unused budget carries forward within a cycle and resets for the next one. Recurring receipts are excluded from that budget but appear under Recurring and All in Dashboard.
+
+Reminders display when JAI is opened or remains open, with system notifications if permission is granted. This release does not send background push while the app is closed. The version 2 JSON backup format remains compatible; new profile fields default safely for older backups.
+
+## Version history
+
+- `v0.1-before-native-ui` branch: original snapshot, before this release.
+- `v0.2.0` commit on `main`: current release. To revert code, check out the snapshot branch or use GitHub's **Revert** action on the v0.2.0 commit. Back up in-app data separately before changing domains, reinstalling, or clearing browser storage.

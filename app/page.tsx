@@ -32,12 +32,16 @@ import {
   Delete,
   CalendarDays,
   Car,
+  ChartNoAxesCombined,
   ChevronDown,
   Coffee,
   CreditCard,
+  Dog,
   Dumbbell,
+  GraduationCap,
   Fuel,
   Gamepad2,
+  Gift,
   GripVertical,
   HeartPulse,
   Home,
@@ -49,9 +53,11 @@ import {
   Receipt,
   Settings2,
   ShoppingBag,
+  ShoppingBasket,
   Sun,
-  Trash2,
   Utensils,
+  UtilityPole,
+  Zap,
   WalletCards,
   X,
   type LucideIcon,
@@ -72,12 +78,11 @@ import {
 } from "@/components/ui/dialog";
 import { Toaster } from "@/components/ui/sonner";
 import { toast } from "sonner";
-import { dateKey, parseDate, validDate, validMoney, sumMoney, formatMoney, subscriptionOccursOn, nextOccurrence } from "@/lib/jai";
+import { dateKey, parseDate, validDate, validMoney, sumMoney, formatMoney, subscriptionOccursOn, nextOccurrence, budgetCycle, type Cycle } from "@/lib/jai";
 
-type Tab = "add" | "subscriptions" | "calendar";
+type Tab = "add" | "subscriptions" | "calendar" | "dashboard";
 type CategoryIconKey = keyof typeof categoryIcons;
 type BrandKey = keyof typeof brandCatalog;
-type Cycle = "weekly" | "monthly" | "quarterly" | "yearly";
 
 type Category = {
   id: string;
@@ -106,6 +111,9 @@ type Subscription = {
   nextBillingDate: string;
   brand: BrandKey;
   stoppedAt?: string;
+  interval?: number;
+  intervalUnit?: "days" | "weeks" | "months" | "years";
+  reminderDays?: number;
 };
 
 const categoryIcons = {
@@ -120,6 +128,12 @@ const categoryIcons = {
   fun: Gamepad2,
   fitness: Dumbbell,
   travel: Plane,
+  donation: Gift,
+  ev: Zap,
+  utilities: UtilityPole,
+  groceries: ShoppingBasket,
+  pets: Dog,
+  education: GraduationCap,
   other: MoreHorizontal,
 } satisfies Record<string, LucideIcon>;
 
@@ -257,6 +271,12 @@ const defaultCategories: Category[] = [
   { id: "fuel", name: "Fuel", icon: "fuel", color: "#111214" },
   { id: "fun", name: "Entertainment", icon: "fun", color: "#111214" },
   { id: "travel", name: "Travel", icon: "travel", color: "#111214" },
+  { id: "donation", name: "Donation", icon: "donation", color: "#111214" },
+  { id: "ev", name: "EV charging", icon: "ev", color: "#111214" },
+  { id: "utilities", name: "Utilities", icon: "utilities", color: "#111214" },
+  { id: "groceries", name: "Groceries", icon: "groceries", color: "#111214" },
+  { id: "pets", name: "Pets", icon: "pets", color: "#111214" },
+  { id: "education", name: "Education", icon: "education", color: "#111214" },
 ];
 
 const cycleLabels: Record<Cycle, string> = {
@@ -264,6 +284,7 @@ const cycleLabels: Record<Cycle, string> = {
   monthly: "Monthly",
   quarterly: "Every 3 months",
   yearly: "Yearly",
+  custom: "Custom",
 };
 
 function addDays(date: Date, days: number) {
@@ -284,6 +305,10 @@ function categoryForeground(color: string) {
 }
 
 function monthlyEquivalent(subscription: Subscription) {
+  if (subscription.cycle === "custom") {
+    const step = subscription.interval ?? 1;
+    return subscription.amount * (subscription.intervalUnit === "days" ? 365.25 / 12 / step : subscription.intervalUnit === "weeks" ? 52 / 12 / step : subscription.intervalUnit === "years" ? 1 / 12 / step : 1 / step);
+  }
   if (subscription.cycle === "weekly")
     return (subscription.amount * 52) / 12;
   if (subscription.cycle === "quarterly") return subscription.amount / 3;
@@ -295,7 +320,9 @@ function makeId(prefix: string) {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 }
 
-type AppData = { categories: Category[]; expenses: Expense[]; subscriptions: Subscription[]; dark: boolean };
+type Profile = {name: string; spendingBudget: number; cycleStartDay: number; remindersEnabled: boolean};
+const defaultProfile: Profile = {name:"", spendingBudget:0, cycleStartDay:1, remindersEnabled:false};
+type AppData = { categories: Category[]; expenses: Expense[]; subscriptions: Subscription[]; dark: boolean; profile: Profile };
 function validateData(raw: unknown): AppData {
   const fail = () => { throw new Error("Invalid backup data. No changes were made."); };
   const record = (x: unknown): Record<string, unknown> => {
@@ -317,10 +344,13 @@ function validateData(raw: unknown): AppData {
   unique(categories);
   const subscriptions = list(root.subscriptions).map(value => {
     const s = record(value);
-    if (typeof s.amount !== "number" || !validMoney(s.amount) || !validDate(s.nextBillingDate) || !["weekly","monthly","quarterly","yearly"].includes(String(s.cycle))) fail();
+    if (typeof s.amount !== "number" || !validMoney(s.amount) || !validDate(s.nextBillingDate) || !["weekly","monthly","quarterly","yearly","custom"].includes(String(s.cycle))) fail();
     if (s.stoppedAt !== undefined && !validDate(s.stoppedAt)) fail();
+    if (s.cycle === "custom" && (!Number.isInteger(s.interval) || Number(s.interval) < 1 || Number(s.interval) > 365 || !["days","weeks","months","years"].includes(String(s.intervalUnit)))) fail();
+    if (s.reminderDays !== undefined && (!Number.isInteger(s.reminderDays) || Number(s.reminderDays) < 0 || Number(s.reminderDays) > 365)) fail();
     return {id: text(s.id), name: text(s.name), amount: s.amount, cycle: s.cycle, nextBillingDate: s.nextBillingDate,
-      brand: Object.hasOwn(brandCatalog, String(s.brand)) ? s.brand : "custom", ...(s.stoppedAt ? {stoppedAt:s.stoppedAt} : {})} as Subscription;
+      brand: Object.hasOwn(brandCatalog, String(s.brand)) ? s.brand : "custom", ...(s.stoppedAt ? {stoppedAt:s.stoppedAt} : {}),
+      ...(s.cycle === "custom" ? {interval:s.interval,intervalUnit:s.intervalUnit} : {}), reminderDays:s.reminderDays ?? 0} as Subscription;
   });
   unique(subscriptions);
   const expenses = list(root.expenses).map(value => {
@@ -336,7 +366,12 @@ function validateData(raw: unknown): AppData {
   unique(expenses);
   const paid = expenses.filter(e => e.subscriptionId).map(e => JSON.stringify([e.subscriptionId,e.dueDate]));
   if (new Set(paid).size !== paid.length) fail();
-  return {categories, expenses, subscriptions, dark: root.dark === true};
+  const p = root.profile === undefined ? defaultProfile : record(root.profile);
+  if (p.name !== undefined && (typeof p.name !== "string" || p.name.length > 60)) fail();
+  if (p.spendingBudget !== undefined && (typeof p.spendingBudget !== "number" || (p.spendingBudget !== 0 && !validMoney(p.spendingBudget)))) fail();
+  if (p.cycleStartDay !== undefined && (!Number.isInteger(p.cycleStartDay) || Number(p.cycleStartDay) < 1 || Number(p.cycleStartDay) > 31)) fail();
+  if (p.remindersEnabled !== undefined && typeof p.remindersEnabled !== "boolean") fail();
+  return {categories, expenses, subscriptions, dark: root.dark === true, profile:{name:p.name as string ?? "",spendingBudget:p.spendingBudget as number ?? 0,cycleStartDay:p.cycleStartDay as number ?? 1,remindersEnabled:p.remindersEnabled === true}};
 }
 
 function BrandLogo({
@@ -347,7 +382,8 @@ function BrandLogo({
   size?: number;
 }) {
   const item: BrandDefinition = brandCatalog[brand];
-  if ("icon" in item && item.icon) {
+  const [failedBrand, setFailedBrand] = useState<BrandKey | null>(null);
+  if ("icon" in item && item.icon && failedBrand !== brand) {
     return (
       <img
         aria-hidden="true"
@@ -355,6 +391,7 @@ function BrandLogo({
         src={item.icon}
         width={size}
         height={size}
+        onError={() => setFailedBrand(brand)}
       />
     );
   }
@@ -362,7 +399,7 @@ function BrandLogo({
     const Logo = item.lucide;
     return <Logo aria-hidden="true" size={size} color={item.color} />;
   }
-  return <span className="brand-glyph" style={{ color: item.color }}>{"glyph" in item ? item.glyph : "•"}</span>;
+  return <span className="brand-glyph" style={{ color: item.color }}>{item.name.slice(0, 1)}</span>;
 }
 
 function SortableCategoryRow({
@@ -625,6 +662,7 @@ function MonthCalendar({
 export default function SpendApp() {
   const [tab, setTab] = useState<Tab>("add");
   const [dark, setDark] = useState(false);
+  const [profile, setProfile] = useState<Profile>(defaultProfile);
   const [categories, setCategories] =
     useState<Category[]>(defaultCategories);
   const [expenses, setExpenses] = useState<Expense[]>([]);
@@ -649,6 +687,9 @@ export default function SpendApp() {
     name: "ChatGPT",
     amount: "",
     cycle: "monthly" as Cycle,
+    interval: 2,
+    intervalUnit: "months" as "days" | "weeks" | "months" | "years",
+    reminderDays: 1,
     nextBillingDate: dateKey(new Date()),
   });
   const [calendarMonth, setCalendarMonth] = useState(
@@ -665,15 +706,19 @@ export default function SpendApp() {
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
   const [brandPickerOpen, setBrandPickerOpen] = useState(false);
   const [brandQuery, setBrandQuery] = useState("");
+  const [daySheetOpen, setDaySheetOpen] = useState(false);
+  const [resumeSubscription, setResumeSubscription] = useState<Subscription | null>(null);
+  const [resumeDate, setResumeDate] = useState(dateKey(new Date()));
+  const [dashboardMode, setDashboardMode] = useState<"spending" | "recurring" | "all">("spending");
+  const [calendarDirection, setCalendarDirection] = useState(1);
   const [today, setToday] = useState(dateKey(new Date()));
   const dayRef = useRef(today);
   const heldDelete = useRef(false);
   const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const importRef = useRef<HTMLInputElement>(null);
-  const dataRef = useRef<AppData>({categories, expenses, subscriptions, dark});
-  dataRef.current = {categories, expenses, subscriptions, dark};
   const categoryScrollRef = useRef<HTMLDivElement>(null);
   const calendarSwipeStart = useRef<{ x: number; y: number } | null>(null);
+  const calendarSwiped = useRef(false);
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -696,14 +741,19 @@ export default function SpendApp() {
         expenses: JSON.parse(localStorage.getItem("spend.expenses") ?? "[]"),
         subscriptions: JSON.parse(localStorage.getItem("spend.subscriptions") ?? "[]"),
         dark: false,
+        profile: defaultProfile,
       });
-      setCategories(data.categories); setExpenses(data.expenses);
-      setSubscriptions(data.subscriptions); setDark(data.dark);
-      setSelectedCategory(data.categories.find(c => !c.archived)?.id ?? "");
+      queueMicrotask(()=>{
+        setCategories(data.categories); setExpenses(data.expenses);
+        setSubscriptions(data.subscriptions); setDark(data.dark); setProfile(data.profile);
+        setSelectedCategory(data.categories.find(c => !c.archived)?.id ?? "");
+      });
     } catch {
-      setStorageBlocked(true);
-      setStorageError("Saved data could not be read. Nothing has been overwritten. Restore a valid backup to continue.");
-    } finally { setHydrated(true); }
+      queueMicrotask(()=>{
+        setStorageBlocked(true);
+        setStorageError("Saved data could not be read. Nothing has been overwritten. Restore a valid backup to continue.");
+      });
+    } finally { queueMicrotask(()=>setHydrated(true)); }
   }, []);
 
   useEffect(() => {
@@ -714,12 +764,12 @@ export default function SpendApp() {
   useEffect(() => {
     if (!hydrated || storageBlocked) return;
     try {
-      localStorage.setItem("jai.data.v2", JSON.stringify({version: 2, categories, expenses, subscriptions, dark}));
-      setStorageError("");
+      localStorage.setItem("jai.data.v2", JSON.stringify({version: 2, categories, expenses, subscriptions, dark, profile}));
+      queueMicrotask(()=>setStorageError(""));
     } catch {
-      setStorageError("Changes are not saved to this device. Download a backup now before closing JAI.");
+      queueMicrotask(()=>setStorageError("Changes are not saved to this device. Download a backup now before closing JAI."));
     }
-  }, [categories, expenses, subscriptions, dark, hydrated, storageBlocked]);
+  }, [categories, expenses, subscriptions, dark, profile, hydrated, storageBlocked]);
 
   useEffect(() => {
     const refresh = () => {
@@ -733,11 +783,6 @@ export default function SpendApp() {
     window.addEventListener("focus", refresh);
     return () => { clearInterval(timer); window.removeEventListener("focus", refresh); };
   }, []);
-
-  useEffect(() => {
-    if (!categories.some(c => c.id === selectedCategory && !c.archived))
-      setSelectedCategory(categories.find(c => !c.archived)?.id ?? "");
-  }, [categories, selectedCategory]);
 
   useEffect(() => () => { if (holdTimer.current) clearTimeout(holdTimer.current); }, []);
 
@@ -763,7 +808,7 @@ export default function SpendApp() {
   }
 
   function downloadBackup() {
-    const blob = new Blob([JSON.stringify({app: "JAI", version: 2, exportedAt: new Date().toISOString(), ...dataRef.current}, null, 2)], {type: "application/json"});
+    const blob = new Blob([JSON.stringify({app: "JAI", version: 2, exportedAt: new Date().toISOString(), categories, expenses, subscriptions, dark, profile}, null, 2)], {type: "application/json"});
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a"); a.href = url; a.download = `jai-backup-${today}.json`; a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
@@ -787,7 +832,7 @@ export default function SpendApp() {
       if (previous) localStorage.setItem("jai.before-restore", previous);
       localStorage.setItem("jai.data.v2", JSON.stringify({version: 2, ...restoreDraft}));
       setCategories(restoreDraft.categories); setExpenses(restoreDraft.expenses);
-      setSubscriptions(restoreDraft.subscriptions); setDark(restoreDraft.dark);
+      setSubscriptions(restoreDraft.subscriptions); setDark(restoreDraft.dark); setProfile(restoreDraft.profile);
       setSelectedCategory(restoreDraft.categories.find(c => !c.archived)?.id ?? "");
       setStorageBlocked(false); setStorageError(""); setRestoreDraft(null);
       toast.success("Backup restored");
@@ -841,6 +886,8 @@ export default function SpendApp() {
       cycle: subDraft.cycle,
       nextBillingDate: subDraft.nextBillingDate,
       brand: subDraft.brand,
+      ...(subDraft.cycle === "custom" ? {interval:subDraft.interval,intervalUnit:subDraft.intervalUnit} : {}),
+      reminderDays: subDraft.reminderDays,
     };
 
     setSubscriptions((current) =>
@@ -945,8 +992,30 @@ export default function SpendApp() {
     }
     return {subscription, due};
   }).sort((a,b) => (a.due ?? "9999").localeCompare(b.due ?? "9999"));
+  useEffect(() => {
+    if (!hydrated || !profile.remindersEnabled || storageBlocked) return;
+    const check = () => {
+      const now = dateKey(new Date());
+      for (const subscription of subscriptions.filter(s=>!s.stoppedAt)) {
+        const due = nextOccurrence(subscription,now);
+        if (!due) continue;
+        const days = Math.round((parseDate(due).getTime()-parseDate(now).getTime())/86400000);
+        if (days > (subscription.reminderDays ?? 0)) continue;
+        const key=`jai.reminder.${subscription.id}.${due}`;
+        try { if (localStorage.getItem(key)) continue; localStorage.setItem(key,now); } catch { continue; }
+        const message=`${subscription.name} · ฿${formatMoney(subscription.amount)} ${days === 0 ? "due today" : `due in ${days} day${days===1?"":"s"}`}`;
+        toast(message);
+        if (typeof Notification !== "undefined" && Notification.permission === "granted") new Notification("JAI · Recurring",{body:message,tag:key});
+      }
+    };
+    check();
+    const timer=setInterval(check,60000);
+    window.addEventListener("focus",check);
+    return ()=>{clearInterval(timer);window.removeEventListener("focus",check);};
+  },[subscriptions,profile.remindersEnabled,hydrated,storageBlocked]);
   const monthKey = dateKey(calendarMonth).slice(0,7);
-  const monthSpent = sumMoney(expenses.filter(e => e.date.startsWith(monthKey)).map(e => e.amount));
+  const monthSpent = sumMoney(expenses.filter(e => e.date.startsWith(monthKey) && !e.subscriptionId).map(e => e.amount));
+  const monthPaid = sumMoney(expenses.filter(e => e.date.startsWith(monthKey) && e.subscriptionId).map(e => e.amount));
   const monthScheduled = sumMoney(subscriptions.flatMap(s => {
     const amounts: number[] = [];
     const count = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth()+1, 0).getDate();
@@ -965,6 +1034,26 @@ export default function SpendApp() {
       parseDate(selectedCalendarDate),
     ),
   );
+  const currentCycle = budgetCycle(parseDate(today), profile.cycleStartDay);
+  const cycleSpent = sumMoney(expenses.filter(e => !e.subscriptionId && e.date >= currentCycle.start && e.date <= currentCycle.end).map(e => e.amount));
+  const budgetRemaining = Math.max(0, profile.spendingBudget - cycleSpent);
+  const dailyAllowance = currentCycle.daysRemaining ? budgetRemaining / currentCycle.daysRemaining : 0;
+  const dashboardMonths = Array.from({length:6},(_,i)=>new Date(calendarMonth.getFullYear(),calendarMonth.getMonth()-5+i,1));
+  const dashboardSeries = dashboardMonths.map(month => {
+    const key=dateKey(month).slice(0,7);
+    const spend=sumMoney(expenses.filter(e=>e.date.startsWith(key) && !e.subscriptionId).map(e=>e.amount));
+    const recurring=sumMoney(expenses.filter(e=>e.date.startsWith(key) && e.subscriptionId).map(e=>e.amount));
+    return {label:month.toLocaleDateString("en-US",{month:"short"}), spending:spend, recurring};
+  });
+  const dashboardExpenses = expenses.filter(e=>e.date.startsWith(monthKey) && (dashboardMode === "all" || (dashboardMode === "recurring" ? Boolean(e.subscriptionId) : !e.subscriptionId)));
+  const dashboardTotal = sumMoney(dashboardExpenses.map(e=>e.amount));
+  const categoryTotals = Array.from(dashboardExpenses.reduce((map,e)=>{
+    const id=e.subscriptionId ? `recurring:${e.subscriptionId}` : e.categoryId;
+    map.set(id,(map.get(id)??0)+e.amount); return map;
+  },new Map<string,number>())).map(([id,total])=>({id,total,name:id.startsWith("recurring:") ? subscriptions.find(s=>s.id===id.slice(10))?.name ?? "Recurring" : categories.find(c=>c.id===id)?.name ?? "Other"})).sort((a,b)=>b.total-a.total);
+  const chartColors=["#ad7955","#d5a76b","#806c5f","#b5a089","#ded0ba","#6b645e","#c8b9ab"];
+  const donut = dashboardTotal ? `conic-gradient(${categoryTotals.map((c,i)=>`${chartColors[i%chartColors.length]} ${sumMoney(categoryTotals.slice(0,i).map(c=>c.total))/dashboardTotal*100}% ${sumMoney(categoryTotals.slice(0,i+1).map(c=>c.total))/dashboardTotal*100}%`).join(",")})` : "var(--line)";
+  const maxTrend=Math.max(1,...dashboardSeries.map(s=>dashboardMode === "all" ? s.spending+s.recurring : s[dashboardMode]));
 
   function pressKey(key: string) {
     if (key === "backspace") {
@@ -1000,6 +1089,7 @@ export default function SpendApp() {
   }
 
   function changeCalendarMonth(offset: number) {
+    setCalendarDirection(offset);
     setCalendarMonth((currentMonth) => {
       const nextMonth = new Date(
         currentMonth.getFullYear(),
@@ -1039,6 +1129,8 @@ export default function SpendApp() {
     const deltaY = event.clientY - start.y;
     if (Math.abs(deltaX) < 48 || Math.abs(deltaX) < Math.abs(deltaY) * 1.25)
       return;
+    calendarSwiped.current = true;
+    setTimeout(()=>{calendarSwiped.current=false;},250);
     changeCalendarMonth(deltaX < 0 ? 1 : -1);
   }
 
@@ -1049,6 +1141,9 @@ export default function SpendApp() {
       name: "ChatGPT",
       amount: "",
       cycle: "monthly",
+      interval: 2,
+      intervalUnit: "months",
+      reminderDays: 1,
       nextBillingDate: dateKey(new Date()),
     });
     setBrandPickerOpen(true); setBrandQuery("");
@@ -1063,6 +1158,9 @@ export default function SpendApp() {
       name: subscription.name,
       amount: String(subscription.amount),
       cycle: subscription.cycle,
+      interval: subscription.interval ?? 2,
+      intervalUnit: subscription.intervalUnit ?? "months",
+      reminderDays: subscription.reminderDays ?? 1,
       nextBillingDate: subscription.nextBillingDate,
     });
     setSubscriptionDialogOpen(true);
@@ -1089,7 +1187,7 @@ export default function SpendApp() {
             <img src="/jai-icon.svg" alt="" aria-hidden="true" />
             <span className="brand-copy">
               <strong>JAI</strong>
-              <small>Money, made visible.</small>
+              <small>{profile.name.trim() && tab !== "add" ? `${new Date().getHours()<12?"Good morning":new Date().getHours()<17?"Good afternoon":"Good evening"}, ${profile.name.trim().split(" ")[0]}` : "Money, made visible."}</small>
             </span>
           </button>
           <div className="top-actions">
@@ -1146,6 +1244,7 @@ export default function SpendApp() {
                   {formatMoney(Number(amount), amount.includes("."))}
                 </span>
               </div>
+              {profile.spendingBudget > 0 && <div className="add-allowance" aria-label={`Daily allowance ${formatMoney(dailyAllowance)} baht`}>Today’s room <strong>฿{formatMoney(dailyAllowance)}</strong></div>}
 
               <div className="category-heading">
                 <span>Category</span>
@@ -1275,14 +1374,13 @@ export default function SpendApp() {
             <section className="subscription-screen">
               <div className="screen-title-row">
                 <div>
-                  <p>Subscriptions, loans & recurring bills</p>
-                  <h1>Monthly payments</h1>
+                  <h1>Recurring</h1>
                 </div>
                 <button
                   type="button"
                   className="round-add"
                   onClick={openNewSubscription}
-                  aria-label="Add payment"
+                  aria-label="Add recurring payment"
                 >
                   <Plus />
                 </button>
@@ -1314,7 +1412,7 @@ export default function SpendApp() {
                       className="primary-button compact"
                       onClick={openNewSubscription}
                     >
-                      Add payment
+                      Add recurring
                     </button>
                   </div>
                 ) : (
@@ -1343,7 +1441,7 @@ export default function SpendApp() {
                                 day: "numeric",
                                 month: "short",
                               })}{" "}
-                              · {cycleLabels[subscription.cycle]}
+                              · {subscription.cycle === "custom" ? `Every ${subscription.interval} ${subscription.intervalUnit}` : cycleLabels[subscription.cycle]}
                             </span>
                           </div>
                           <div className="subscription-price">
@@ -1354,7 +1452,7 @@ export default function SpendApp() {
                             <span>
                               {subscription.cycle === "monthly"
                                 ? "/mo"
-                                : cycleLabels[subscription.cycle]}
+                                : subscription.cycle === "custom" ? "custom" : cycleLabels[subscription.cycle]}
                             </span>
                           </div>
                           <button
@@ -1372,20 +1470,12 @@ export default function SpendApp() {
                     })
                 )}
               </div>
-              <p className="summary-note">Past dates stay unconfirmed in Calendar until you mark them paid.</p>
-              {subscriptions.some(s => s.stoppedAt) && <details className="stopped-list"><summary>Stopped payments</summary>{subscriptions.filter(s => s.stoppedAt).map(s => <button key={s.id} onClick={() => openEditSubscription(s)}>{s.name} · Stopped {s.stoppedAt}</button>)}</details>}
+              {subscriptions.some(s => s.stoppedAt) && <details className="stopped-list"><summary>Paused</summary>{subscriptions.filter(s => s.stoppedAt).map(s => <div className="paused-row" key={s.id}><span>{s.name}</span><button onClick={() => {setResumeSubscription(s);setResumeDate(today);}}>Resume</button></div>)}</details>}
             </section>
           )}
 
           {tab === "calendar" && (
-            <section
-              className="calendar-screen calendar-swipe-area"
-              onPointerDown={startCalendarSwipe}
-              onPointerUp={finishCalendarSwipe}
-              onPointerCancel={() => {
-                calendarSwipeStart.current = null;
-              }}
-            >
+            <section className="calendar-screen">
               <div className="screen-title-row calendar-title">
                 <button
                   type="button"
@@ -1411,30 +1501,91 @@ export default function SpendApp() {
                 </button>
               </div>
               <div className="month-summary">
-                <div><span>Actually spent</span><strong>฿{formatMoney(monthSpent)}</strong></div>
-                <div><span>Scheduled this month</span><strong className="scheduled-total">฿{formatMoney(monthScheduled)}</strong></div>
+                <div><span>Actual spent</span><strong>฿{formatMoney(monthSpent+monthPaid)}</strong></div>
+                <div><span>Scheduled</span><strong className="scheduled-total">฿{formatMoney(monthScheduled)}</strong></div>
               </div>
-              <p className="summary-note">Scheduled is a forecast, not added to spending. Mark paid only if you haven't logged it already.</p>
-              <button className="return-today" onClick={() => { setCalendarMonth(new Date(new Date().getFullYear(),new Date().getMonth(),1)); setSelectedCalendarDate(today); }}>Today</button>
               <div className="calendar-legend">
                 <span>
                   <i className="expense-dot" />
-                  Daily expense
+                  Actual
                 </span>
                 <span>
                   <i className="subscription-dot" />
-                  Scheduled payment
+                  Due
                 </span>
-                <small>Swipe to change month</small>
+                <button onClick={() => { setCalendarMonth(new Date(new Date().getFullYear(),new Date().getMonth(),1)); setSelectedCalendarDate(today); }}>Today</button>
               </div>
-              <MonthCalendar
+              <div className="calendar-gesture" onPointerDown={startCalendarSwipe} onPointerUp={finishCalendarSwipe} onPointerCancel={()=>{calendarSwipeStart.current=null;}}>
+              <div key={monthKey} className={`calendar-transition ${calendarDirection>0?"forward":"backward"}`}><MonthCalendar
                 month={calendarMonth}
                 expenses={expenses}
                 subscriptions={subscriptions}
                 categories={categories}
                 selectedDate={selectedCalendarDate}
-                onSelect={setSelectedCalendarDate}
-              />
+                onSelect={date => {if (calendarSwiped.current) return;setSelectedCalendarDate(date);setDaySheetOpen(true);}}
+              /></div></div>
+
+            </section>
+          )}
+          {tab === "dashboard" && (
+            <section className="dashboard-screen">
+              <div className="screen-title-row dashboard-heading"><div><h1>Dashboard</h1></div></div>
+              <div className="dashboard-period"><button onClick={()=>changeCalendarMonth(-1)} aria-label="Previous month"><ArrowLeft size={18}/></button><strong>{calendarMonth.toLocaleDateString("en-US",{month:"long",year:"numeric"})}</strong><button onClick={()=>changeCalendarMonth(1)} aria-label="Next month"><ArrowRight size={18}/></button></div>
+              {profile.spendingBudget > 0 && monthKey === today.slice(0,7) && <div className="budget-card">
+                <div className="budget-card-head"><span>Spending budget</span><strong>฿{formatMoney(profile.spendingBudget)}</strong></div>
+                <div className="budget-track"><span style={{width:`${Math.min(100,cycleSpent/profile.spendingBudget*100)}%`}} /></div>
+                <div className="budget-stats"><div><span>Remaining</span><b>฿{formatMoney(budgetRemaining)}</b></div><div><span>Daily allowance</span><b>฿{formatMoney(dailyAllowance)}</b></div></div>
+                <small>{parseDate(currentCycle.start).toLocaleDateString("en-US",{month:"short",day:"numeric"})} – {parseDate(currentCycle.end).toLocaleDateString("en-US",{month:"short",day:"numeric"})} · Spending only</small>
+              </div>}
+              {profile.spendingBudget === 0 && <button className="budget-setup" onClick={()=>setSettingsOpen(true)}>Set a spending budget <ArrowRight size={18}/></button>}
+              <div className="dashboard-segment" role="group" aria-label="Expense type">{(["spending","recurring","all"] as const).map(mode=><button key={mode} className={dashboardMode===mode?"active":""} onClick={()=>setDashboardMode(mode)}>{mode === "all" ? "All" : mode === "spending" ? "Spending" : "Recurring"}</button>)}</div>
+              <div className="insight-card"><span className="insight-eyebrow">Actual spent</span><strong className="insight-total">฿{formatMoney(dashboardTotal)}</strong>
+                <div className="donut-and-list"><div className="donut" role="img" aria-label={categoryTotals.map(c=>`${c.name}: ${formatMoney(c.total)} baht`).join(", ") || "No expenses"} style={{background:donut}}><div>{dashboardExpenses.length}<small>entries</small></div></div>
+                  <div className="category-breakdown">{categoryTotals.length ? categoryTotals.slice(0,5).map((item,i)=><div key={item.id}><i style={{background:chartColors[i]}}/><span>{item.name}</span><b>{Math.round(item.total/dashboardTotal*100)}%</b></div>) : <p>No entries this month</p>}</div>
+                </div>
+              </div>
+              <div className="insight-card trend-card"><div className="trend-heading"><strong>Last 6 months</strong><span>Actual payments</span></div><div className="trend-bars">{dashboardSeries.map((point,i)=>{const value=dashboardMode==="all"?point.spending+point.recurring:point[dashboardMode];return <div key={i} className="trend-column" title={`${point.label}: ฿${formatMoney(value)}`}><span>฿{formatMoney(value)}</span><div className="trend-slot"><i style={{height:`${Math.max(value?5:0,value/maxTrend*100)}%`}}/></div><small>{point.label}</small></div>})}</div></div>
+            </section>
+          )}
+          </fieldset>
+        </div>
+
+        <nav className="bottom-nav" aria-label="Primary navigation">
+          <button
+            type="button"
+            className={tab === "add" ? "active" : ""}
+            onClick={() => setTab("add")}
+          >
+            <Plus />
+            <span>Add</span>
+          </button>
+          <button
+            type="button"
+            className={tab === "calendar" ? "active" : ""}
+            onClick={() => setTab("calendar")}
+          >
+            <CalendarDays />
+            <span>Calendar</span>
+          </button>
+          <button
+            type="button"
+            className={tab === "subscriptions" ? "active" : ""}
+            onClick={() => setTab("subscriptions")}
+          >
+            <WalletCards />
+            <span>Recurring</span>
+          </button>
+          <button type="button" className={tab === "dashboard" ? "active" : ""} onClick={()=>setTab("dashboard")}>
+            <ChartNoAxesCombined />
+            <span>Dashboard</span>
+          </button>
+        </nav>
+      </section>
+
+      <Sheet open={daySheetOpen} onOpenChange={setDaySheetOpen}>
+        <SheetContent side="bottom" className="day-sheet">
+          <SheetHeader className="category-sheet-header"><SheetTitle>{parseDate(selectedCalendarDate).toLocaleDateString("en-US",{weekday:"long",day:"numeric",month:"long"})}</SheetTitle><SheetDescription>Spending and recurring payments</SheetDescription></SheetHeader>
+          <div className="day-sheet-scroll">
               <div className="day-detail">
                 <div className="day-detail-heading">
                   <h2>
@@ -1521,39 +1672,9 @@ export default function SpendApp() {
                   );
                 })}
               </div>
-            </section>
-          )}
-          </fieldset>
-        </div>
-
-        <nav className="bottom-nav" aria-label="Primary navigation">
-          <button
-            type="button"
-            className={tab === "add" ? "active" : ""}
-            onClick={() => setTab("add")}
-          >
-            <Plus />
-            <span>Add</span>
-          </button>
-          <button
-            type="button"
-            className={tab === "calendar" ? "active" : ""}
-            onClick={() => setTab("calendar")}
-          >
-            <CalendarDays />
-            <span>Calendar</span>
-          </button>
-          <button
-            type="button"
-            className={tab === "subscriptions" ? "active" : ""}
-            onClick={() => setTab("subscriptions")}
-          >
-            <WalletCards />
-            <span>Payments</span>
-          </button>
-        </nav>
-      </section>
-
+          </div>
+        </SheetContent>
+      </Sheet>
       <Sheet
         open={categorySheetOpen}
         onOpenChange={(open) => {
@@ -1629,6 +1750,7 @@ export default function SpendApp() {
                       onEdit={openCategoryEditor}
                       onDelete={(id) => {
                         if (activeCategories.length <= 1) { toast.error("Keep at least one visible category."); return; }
+                        if (id === selectedCategory) setSelectedCategory(activeCategories.find(c=>c.id!==id)?.id ?? "");
                         setCategories(current => current.map(item => item.id === id ? {...item, archived: true} : item));
                         toast("Category hidden. History is unchanged.", {action:{label:"Undo",onClick:()=>setCategories(current=>current.map(c=>c.id===id?{...c,archived:false}:c))}});
                       }}
@@ -1709,12 +1831,10 @@ export default function SpendApp() {
           <DialogHeader>
             <DialogTitle>
               {editingSubscriptionId
-                ? "Edit payment"
-                : "Add payment"}
+                ? "Edit recurring"
+                : "Add recurring"}
             </DialogTitle>
-            <DialogDescription>
-              Track subscriptions, loans and other repeating payments.
-            </DialogDescription>
+            <DialogDescription>Subscriptions, loans and regular bills.</DialogDescription>
           </DialogHeader>
 
           <div className="subscription-dialog-scroll">
@@ -1796,6 +1916,7 @@ export default function SpendApp() {
                 </select>
               </label>
             </div>
+            {subDraft.cycle === "custom" && <div className="dialog-field-grid"><label className="dialog-field"><span>Every</span><input type="number" min="1" max="365" inputMode="numeric" value={subDraft.interval} onChange={e=>setSubDraft(current=>({...current,interval:Number(e.target.value)}))}/></label><label className="dialog-field"><span>Unit</span><select value={subDraft.intervalUnit} onChange={e=>setSubDraft(current=>({...current,intervalUnit:e.target.value as "days"|"weeks"|"months"|"years"}))}><option value="days">Days</option><option value="weeks">Weeks</option><option value="months">Months</option><option value="years">Years</option></select></label></div>}
             <label className="dialog-field">
               <span>First tracked due date</span>
               <input
@@ -1809,7 +1930,8 @@ export default function SpendApp() {
                 }
               />
             </label>
-            <p className="summary-note">Repeats from this date. Dates 29–31 use the last day in shorter months. Earlier payments are not inferred.</p>
+            <label className="dialog-field"><span>Remind me</span><select value={[0,1,3].includes(subDraft.reminderDays)?String(subDraft.reminderDays):"custom"} onChange={e=>setSubDraft(current=>({...current,reminderDays:e.target.value==="custom"?7:Number(e.target.value)}))}><option value="0">On the day</option><option value="1">1 day before</option><option value="3">3 days before</option><option value="custom">Custom</option></select></label>
+            {![0,1,3].includes(subDraft.reminderDays) && <label className="dialog-field"><span>Days before</span><input type="number" inputMode="numeric" min="0" max="365" value={subDraft.reminderDays} onChange={e=>setSubDraft(current=>({...current,reminderDays:Number(e.target.value)}))}/></label>}
             <div className="subscription-dialog-actions">
               {editingSubscriptionId && (
                 <button
@@ -1834,11 +1956,13 @@ export default function SpendApp() {
                 disabled={
                   !subDraft.name.trim() ||
                   !validMoney(Number(subDraft.amount)) ||
-                  !validDate(subDraft.nextBillingDate)
+                  !validDate(subDraft.nextBillingDate) ||
+                  !Number.isInteger(subDraft.reminderDays) || subDraft.reminderDays < 0 || subDraft.reminderDays > 365 ||
+                  (subDraft.cycle === "custom" && (!Number.isInteger(subDraft.interval) || subDraft.interval < 1 || subDraft.interval > 365))
                 }
                 onClick={saveSubscription}
               >
-                Save payment
+                Save recurring
               </button>
             </div>
           </div>
@@ -1846,17 +1970,22 @@ export default function SpendApp() {
       </Dialog>
       <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
         <DialogContent className="subscription-dialog">
-          <DialogHeader><DialogTitle>Settings & your data</DialogTitle><DialogDescription>Stored on this device. Back up before switching devices or moving to another website address.</DialogDescription></DialogHeader>
+          <DialogHeader><DialogTitle>Settings</DialogTitle><DialogDescription>Make JAI yours.</DialogDescription></DialogHeader>
           <div className="subscription-dialog-scroll settings-actions">
+            <label className="dialog-field"><span>Your name</span><input maxLength={60} value={profile.name} placeholder="First name" onChange={e=>setProfile(p=>({...p,name:e.target.value}))}/></label>
+            <label className="dialog-field"><span>Spending budget</span><div className="money-input"><i>฿</i><input type="number" min="0" inputMode="decimal" value={profile.spendingBudget || ""} placeholder="No budget" onChange={e=>{const value=Number(e.target.value);if (value===0 || validMoney(value)) setProfile(p=>({...p,spendingBudget:value}));}}/></div></label>
+            <label className="dialog-field"><span>Cycle starts on</span><select value={profile.cycleStartDay} onChange={e=>setProfile(p=>({...p,cycleStartDay:Number(e.target.value)}))}>{Array.from({length:31},(_,i)=><option value={i+1} key={i+1}>{i+1}{[11,12,13].includes((i+1)%100)?"th":(i+1)%10===1?"st":(i+1)%10===2?"nd":(i+1)%10===3?"rd":"th"} of each month</option>)}</select></label>
+            <div className="setting-toggle"><div><strong>Reminders</strong><small>Alerts while JAI is open</small></div><button type="button" role="switch" aria-checked={profile.remindersEnabled} className={profile.remindersEnabled?"on":""} onClick={async()=>{if(!profile.remindersEnabled && typeof Notification!=="undefined" && Notification.permission==="default") await Notification.requestPermission();setProfile(p=>({...p,remindersEnabled:!p.remindersEnabled}));}}><span/></button></div>
+            <p className="settings-caption">Background push alerts require a future sync service. Reminders appear when you open JAI.</p>
             <button className="secondary-button" disabled={storageBlocked || !hydrated} onClick={() => {setSettingsOpen(false);setCategorySheetOpen(true);}}>Manage categories</button>
             <button className="primary-button" disabled={storageBlocked || !hydrated} onClick={downloadBackup}>Download backup</button>
             <button className="secondary-button" onClick={() => importRef.current?.click()}>Restore from backup</button>
             <input ref={importRef} hidden type="file" accept=".json,application/json" onChange={e => void readBackup(e.target.files?.[0])} />
-            <p className="summary-note">Backups contain your spending history. Store them somewhere private. Restoring replaces this device's data; it does not merge.</p>
-            <p className="summary-note">JAI · Money, made visible.</p>
+            <p className="settings-caption">Data lives on this device. Restore replaces its current data.</p>
           </div>
         </DialogContent>
       </Dialog>
+      <Dialog open={Boolean(resumeSubscription)} onOpenChange={open=>{if(!open)setResumeSubscription(null);}}><DialogContent><DialogHeader><DialogTitle>Resume {resumeSubscription?.name}</DialogTitle><DialogDescription>Choose the next due date. No missed payments will be created.</DialogDescription></DialogHeader><label className="dialog-field"><span>Next due date</span><input type="date" min={today} value={resumeDate} onChange={e=>setResumeDate(e.target.value)}/></label><div className="form-actions"><button className="secondary-button" onClick={()=>setResumeSubscription(null)}>Cancel</button><button className="primary-button compact" disabled={!validDate(resumeDate) || resumeDate<today} onClick={()=>{if(!resumeSubscription || !validDate(resumeDate) || resumeDate<today)return;const id=resumeSubscription.id;setSubscriptions(current=>current.map(s=>s.id===id?{...s,nextBillingDate:resumeDate,stoppedAt:undefined}:s));setResumeSubscription(null);toast.success("Recurring resumed");}}>Resume</button></div></DialogContent></Dialog>
       <Dialog open={Boolean(restoreDraft)} onOpenChange={open => {if(!open)setRestoreDraft(null);}}>
         <DialogContent>
           <DialogHeader><DialogTitle>Replace device data?</DialogTitle><DialogDescription>This backup contains {restoreDraft?.expenses.length} expenses, {restoreDraft?.subscriptions.length} payments and {restoreDraft?.categories.length} categories. Download your current data first if you want to keep it.</DialogDescription></DialogHeader>

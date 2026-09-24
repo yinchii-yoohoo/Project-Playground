@@ -1,0 +1,11 @@
+# JAI releases
+
+## 0.2.0 — 2026-09-24
+
+- Four tabs: Add, Calendar, Recurring, Dashboard. Calendar's selected-day details open in a bottom sheet.
+- Spending-only budget, configurable start day, remaining balance and daily allowance; category mix and six-month actual-spending trend.
+- Custom recurring schedules, per-item reminder lead time, pause with Undo and resume from a selected next due date.
+- Device-local profile and black-and-tan icon across favicon, Apple icon and PWA sizes; eager local cache for service logos.
+- Existing `jai.data.v2` and version 2 backups remain readable. No cloud sync or closed-app push notification in this release.
+
+Code restore point: GitHub branch `v0.1-before-native-ui` points to the commit that preceded this release. A code revert does not change records already stored in a browser.
