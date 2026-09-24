@@ -1,7 +1,7 @@
 {
   "name": "JAI — Money, made visible.",
   "short_name": "JAI",
-  "description": "Track daily expenses and recurring payments with less friction.",
+  "description": "Track spending, budgets, recurring payments and monthly insights with less friction.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

@@ -5,7 +5,7 @@ import { OfflineSupport } from "./offline";
 export const metadata: Metadata = {
   title: "JAI — Money, made visible.",
   description:
-    "A fast, focused way to make daily spending and recurring payments visible.",
+    "A fast, focused way to track spending, budgets, recurring payments and monthly insights.",
   applicationName: "JAI",
   manifest: "/manifest.webmanifest",
   appleWebApp: {
