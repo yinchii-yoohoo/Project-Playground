@@ -1650,4 +1650,7 @@ html,body { height:100%; overflow:hidden; overscroll-behavior:none; }
 .month-comparison { display:block; color:var(--muted-text); font-size:12px; margin:-12px 0 17px; }
 .brand-copy { min-width:0; }
 .brand-copy small { max-width:min(52vw,250px); overflow:hidden; text-overflow:ellipsis; }
+@media(max-width:680px) {
+  .topbar { height:calc(58px + env(safe-area-inset-top)); padding-top:env(safe-area-inset-top); padding-bottom:0; }
+}
 @media (max-height:590px) { .add-screen { overflow-y:auto; } }
