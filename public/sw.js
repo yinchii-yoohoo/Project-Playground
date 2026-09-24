@@ -1,8 +1,8 @@
 /* Device-local offline shell only. Never cache APIs, authentication or third-party responses. */
-const CACHE = "jai-shell-v2";
-const core = ["/", "/manifest.webmanifest", "/jai-icon.svg", "/favicon.svg", "/pwa-192.png", "/pwa-512.png", "/apple-touch-icon.png", ...["apple.svg","appletv.svg","claude.svg","disneyplus.png","hbomax.svg","iqiyi.svg","monomax.png","netflix.svg","openai.svg","spotify.svg","viu.svg","wetv.svg","youtube.svg"].map(name=>`/brands/${name}`)];
+const CACHE = "jai-shell-v3";
+const core = ["/", "/manifest-v2.webmanifest", "/jai-icon-v2.svg", "/favicon-v2.svg", "/pwa-192-v2.png", "/pwa-512-v2.png", "/pwa-maskable-512-v2.png", "/apple-touch-icon-v2.png", ...["apple.svg","appletv.svg","claude.svg","disneyplus.png","hbomax.svg","iqiyi.svg","monomax.png","netflix.svg","openai.svg","spotify.svg","viu.svg","wetv.svg","youtube.svg"].map(name=>`/brands/${name}`)];
 function isAsset(url) {
-  return url.origin === self.location.origin && (/^\/assets\/.+\.(js|css|woff2?)$/.test(url.pathname) || /^\/(brands\/[^/]+|jai-icon|favicon|pwa-[^/]+|apple-touch-icon)\.(svg|png)$/.test(url.pathname) || url.pathname === "/manifest.webmanifest");
+  return url.origin === self.location.origin && (/^\/assets\/.+\.(js|css|woff2?)$/.test(url.pathname) || /^\/(brands\/[^/]+|jai-icon(?:-v2)?|favicon(?:-v2)?|pwa-[^/]+|apple-touch-icon(?:-v2)?)\.(svg|png)$/.test(url.pathname) || /^\/manifest(?:-v2)?\.webmanifest$/.test(url.pathname));
 }
 async function remember(request, response) {
   if (!response.ok || response.redirected) return;

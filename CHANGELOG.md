@@ -1,5 +1,11 @@
 # JAI releases
 
+## 0.2.1 — 2026-09-24
+
+- Use new URLs for the in-app logo, favicon, Apple touch icon, PWA icons and manifest so previously cached artwork is replaced after deployment.
+- Refresh the offline cache and check for service-worker updates when the app opens.
+- Restore point: GitHub branch `v0.2.0` keeps the previous release source.
+
 ## 0.2.0 — 2026-09-24
 
 - Four tabs: Add, Calendar, Recurring, Dashboard. Calendar's selected-day details open in a bottom sheet.

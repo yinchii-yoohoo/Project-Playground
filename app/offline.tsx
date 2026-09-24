@@ -5,7 +5,8 @@ export function OfflineSupport() {
   useEffect(() => {
     if (process.env.NODE_ENV !== "production" || !("serviceWorker" in navigator)) return;
     let cancelled = false;
-    void navigator.serviceWorker.register("/sw.js").then(async registration => {
+    void navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" }).then(async registration => {
+      await registration.update();
       await navigator.serviceWorker.ready;
       if (cancelled) return;
       const urls = performance.getEntriesByType("resource").map(entry => entry.name);
