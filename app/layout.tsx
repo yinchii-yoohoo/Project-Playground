@@ -7,16 +7,16 @@ export const metadata: Metadata = {
   description:
     "A fast, focused way to track spending, budgets, recurring payments and monthly insights.",
   applicationName: "JAI",
-  manifest: "/manifest-v2.webmanifest",
+  manifest: "/manifest-v4.webmanifest",
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
     title: "JAI",
   },
   icons: {
-    icon: "/favicon-v2.svg",
-    shortcut: "/favicon-v2.svg",
-    apple: "/apple-touch-icon-v2.png",
+    icon: "/favicon-v4.png",
+    shortcut: "/favicon-v4.png",
+    apple: "/apple-touch-icon-v4.png",
   },
 };
 

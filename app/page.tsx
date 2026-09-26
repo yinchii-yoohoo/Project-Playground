@@ -1192,7 +1192,7 @@ export default function SpendApp() {
             onClick={() => setTab("add")}
             aria-label="JAI home"
           >
-            <img src="/jai-icon-v2.svg" alt="" aria-hidden="true" />
+            <img src="/pwa-512-v4.png" alt="" aria-hidden="true" />
             <span className="brand-copy">
               <strong>JAI</strong>
               <small>{profile.name.trim() && tab !== "add" ? `${new Date().getHours()<12?"Good morning":new Date().getHours()<17?"Good afternoon":"Good evening"}, ${profile.name.trim().split(" ")[0]}` : "Money, made visible."}</small>
