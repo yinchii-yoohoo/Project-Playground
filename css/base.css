@@ -1,0 +1,214 @@
+/* App chrome shared by every theme: top buttons, drawers, setup card, toast. */
+
+* { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  height: 100%;
+  background: #0b0a09;
+  color: #efe7dc;
+  font-family: "Segoe UI", "Leelawadee UI", system-ui, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  overscroll-behavior: none;
+}
+button { font: inherit; }
+body.idle { cursor: none; }
+
+#theme-root { position: fixed; inset: 0; }
+
+/* top-right buttons, fade out when idle */
+.chrome {
+  position: fixed;
+  top: 14px;
+  right: 14px;
+  z-index: 20;
+  display: flex;
+  gap: 10px;
+  transition: opacity .6s;
+}
+body.idle .chrome { opacity: 0; pointer-events: none; }
+.icon-btn {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border: 1px solid rgba(255,255,255,.12);
+  border-radius: 50%;
+  background: rgba(0,0,0,.35);
+  color: #d9cfc2;
+  cursor: pointer;
+}
+.icon-btn svg { width: 20px; height: 20px; fill: currentColor; }
+
+.demo-badge {
+  position: fixed;
+  top: 22px;
+  left: 18px;
+  z-index: 20;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(201,164,106,.18);
+  color: #f0d6a6;
+  font-size: 12px;
+  letter-spacing: .08em;
+}
+
+/* drawers */
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  background: rgba(0,0,0,.5);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .25s;
+}
+.scrim.open { opacity: 1; pointer-events: auto; }
+.drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 31;
+  width: min(420px, 92vw);
+  padding: 22px 22px 30px;
+  overflow-y: auto;
+  background: #161412;
+  border-left: 1px solid rgba(255,255,255,.08);
+  transform: translateX(105%);
+  transition: transform .28s ease;
+  user-select: text;
+}
+.drawer.open { transform: none; }
+.drawer h2 {
+  margin: 0 0 18px;
+  font: 400 26px/1.2 "Palatino Linotype", Georgia, "Leelawadee UI", serif;
+  color: #f6efe4;
+}
+.drawer h3 {
+  margin: 26px 0 10px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .2em;
+  color: #c9a46a;
+}
+.drawer p, .drawer li { font-size: 14px; line-height: 1.6; color: #cfc5b8; }
+.drawer .close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+}
+
+.row-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  margin-bottom: 8px;
+  padding: 14px 16px;
+  border: 1px solid rgba(255,255,255,.10);
+  border-radius: 12px;
+  background: rgba(255,255,255,.03);
+  color: #efe7dc;
+  font-size: 15px;
+  text-align: left;
+  cursor: pointer;
+}
+.row-btn small { display: block; margin-top: 3px; color: #8f877c; font-size: 12px; }
+.row-btn.active { border-color: #c9a46a; background: rgba(201,164,106,.10); }
+.row-btn:disabled { opacity: .45; cursor: default; }
+.row-btn .tag { font-size: 12px; color: #c9a46a; }
+
+.field { display: block; margin-bottom: 10px; }
+.field span { display: block; margin-bottom: 6px; font-size: 13px; color: #a69d90; }
+.field input {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid rgba(255,255,255,.14);
+  border-radius: 10px;
+  background: #0d0c0b;
+  color: #f6efe4;
+  font: 14px/1.2 Consolas, "Courier New", monospace;
+}
+.copy-line {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #0d0c0b;
+  font: 13px/1.4 Consolas, "Courier New", monospace;
+  color: #f0d6a6;
+  word-break: break-all;
+}
+.copy-line button { flex: none; }
+
+.btn {
+  display: inline-block;
+  padding: 12px 18px;
+  border: 0;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #f3e3c4, #c8a46c);
+  color: #1d150c;
+  font-weight: 600;
+  cursor: pointer;
+}
+.btn.ghost { background: transparent; color: #d9cfc2; border: 1px solid rgba(255,255,255,.18); }
+.btn.small { padding: 7px 12px; font-size: 13px; }
+.btn-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+
+.switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 0;
+  border-bottom: 1px solid rgba(255,255,255,.06);
+  font-size: 15px;
+}
+.switch small { display: block; color: #8f877c; font-size: 12px; margin-top: 2px; }
+.switch input { width: 22px; height: 22px; accent-color: #c9a46a; }
+
+.device-list .row-btn svg { width: 18px; height: 18px; fill: #c9a46a; margin-right: 12px; flex: none; }
+.device-list .row-btn .left { display: flex; align-items: center; min-width: 0; }
+.note { padding: 12px 14px; border-radius: 10px; background: rgba(255,255,255,.04); font-size: 13px; line-height: 1.6; color: #b9afa2; }
+
+/* first-run card */
+.setup {
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(8,7,6,.82);
+}
+.setup[hidden] { display: none; }
+.setup-card {
+  width: min(520px, 100%);
+  padding: 30px;
+  border-radius: 18px;
+  background: #161412;
+  border: 1px solid rgba(255,255,255,.08);
+  box-shadow: 0 30px 60px rgba(0,0,0,.6);
+}
+.setup-card h1 { margin: 0 0 10px; font: 400 30px/1.2 "Palatino Linotype", Georgia, "Leelawadee UI", serif; }
+.setup-card p { margin: 0 0 8px; color: #cfc5b8; line-height: 1.6; font-size: 15px; }
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 26px;
+  z-index: 40;
+  max-width: min(560px, 92vw);
+  padding: 12px 18px;
+  border-radius: 12px;
+  background: #24201c;
+  border: 1px solid rgba(255,255,255,.1);
+  color: #f6efe4;
+  font-size: 14px;
+  line-height: 1.5;
+  transform: translate(-50%, 140%);
+  transition: transform .3s;
+}
+.toast.show { transform: translate(-50%, 0); }
